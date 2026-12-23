@@ -24,12 +24,23 @@ from routes import (
 TO_BREKKA = ["Go along the cabin corridor", PANTRY]
 
 
+class Unlocks(list):
+    """The ids reported to arcade; `earlier` has those a loaded save had already earned."""
+
+    def __init__(self):
+        super().__init__()
+        self.earlier = []
+
+    def __call__(self, achievementId, earlier=False):
+        self.append(achievementId)
+        if earlier:
+            self.earlier.append(achievementId)
+
+
 @pytest.fixture
 def unlocked(monkeypatch):
-    calls = []
-    monkeypatch.setattr(
-        arcade, "unlock", lambda achievementId: calls.append(achievementId)
-    )
+    calls = Unlocks()
+    monkeypatch.setattr(arcade, "unlock", calls)
     return calls
 
 
@@ -144,6 +155,8 @@ def test_a_save_made_before_achievements_is_credited_on_load(
     scripted(["Load Slot 1", "Quit"])  # constructing the game loads it
     assert {"first-crossing", "ending-off-the-light", "all-sixteen"} <= set(unlocked)
     assert "the-last-night-boat" not in unlocked
+    # credited, but not as reached today
+    assert unlocked.earlier == list(unlocked)
 
 
 def test_every_achievement_is_earnable_by_some_route(scripted, unlocked, installSave):

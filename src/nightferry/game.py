@@ -142,7 +142,7 @@ class NightFerry:
         # save reports what it has already earned - an ending reached on 0.1.0
         # included.
         self.awarded = set()
-        achievements.award(self)
+        achievements.award(self, loaded=True)
         # A brand-new crossing opens on who you are and why, once.
         self.showOpening = kind == "new" or (
             self.state.minute == 0 and not self.state.facts
