@@ -182,12 +182,17 @@ def earned(state):
     return found
 
 
-def award(game):
-    """Report anything earned and not yet reported this run. Never raises."""
+def award(game, loaded=False):
+    """Report anything earned and not yet reported this run. Never raises.
+    What a save had already earned when it was `loaded` is credited, but arcade
+    does not count it as reached today."""
     try:
         for achievementId in earned(game.state):
             if achievementId not in game.awarded:
                 game.awarded.add(achievementId)
-                arcade.unlock(achievementId)
+                if loaded:
+                    arcade.unlock(achievementId, earlier=True)
+                else:
+                    arcade.unlock(achievementId)
     except Exception:
         pass
