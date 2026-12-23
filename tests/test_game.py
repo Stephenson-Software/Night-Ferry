@@ -1,5 +1,7 @@
 import json
 import os
+
+import pytest
 import shutil
 
 from nightferry import endings, facts, flags
@@ -43,7 +45,9 @@ def test_the_opening_screen_is_the_one_the_owner_picked(scripted):
     assert ui.dialogues[0].startswith("MV Kittiwake, the Halde crossing")
     assert "You are the night steward" in ui.dialogues[0]
     descriptor, options, reasons, _ = ui.menus[1]
-    assert descriptor.startswith("8:00 pm, the Halde crossing. The ferry leaves on time.")
+    assert descriptor.startswith(
+        "8:00 pm, the Halde crossing. The ferry leaves on time."
+    )
     assert options[:4] == [
         "Walk the lower deck",
         "Ask the purser about cabin 6",
@@ -91,7 +95,9 @@ def test_talking_costs_a_turn_only_if_something_was_asked(scripted):
     game, ui = scripted(NEW + ["Ask the purser", "[Back]", "Quit"])
     game.play()
     assert game.state.minute == 0
-    game, ui = scripted(NEW + ["Ask the purser", "Anything that needs doing", "[Back]", "Quit"])
+    game, ui = scripted(
+        NEW + ["Ask the purser", "Anything that needs doing", "[Back]", "Quit"]
+    )
     game.play()
     assert game.state.minute == 20
 
@@ -135,8 +141,9 @@ def test_a_damaged_save_that_cannot_be_copied_aside_still_starts_fresh(
     game, ui = scripted(NEW + ["Quit"])
     game.play()
     path = game.saveFileManager.get_save_path("save.json")
+    damagedText = '{"version": 1, "minute": "ten", "facts": []}'
     with open(path, "w") as f:
-        f.write('{"version": 1, "minute": "ten", "facts": []}')
+        f.write(damagedText)
 
     def readOnlyDisk(source, destination):
         raise OSError("read-only file system")
@@ -145,9 +152,57 @@ def test_a_damaged_save_that_cannot_be_copied_aside_still_starts_fresh(
     game2, ui2 = scripted(["Load Slot 1", "Quit"])
     game2.play()
     assert ui2.saw("This save could not be read")
-    assert ui2.saw("It could not be copied aside.")
+    assert ui2.saw("It could not be copied aside, so it was left as it is.")
     assert not [n for n in os.listdir(os.path.dirname(path)) if "damaged" in n]
     assert game2.state.minute == 0
+    # The only copy of the damaged run is still there: play went to slot 2.
+    with open(path) as f:
+        assert f.read() == damagedText
+    assert game2.saveFileManager.selected_save_slot == 2
+    assert os.path.exists(game2.saveFileManager.get_save_path("save.json"))
+
+
+def test_with_no_free_slot_a_damaged_save_is_not_overwritten(scripted, monkeypatch):
+    from nightferry import game as gameModule
+
+    def refuse(source, destination):
+        raise OSError("read-only")
+
+    game, ui = scripted(NEW + ["Quit"])
+    game.play()
+    path = game.saveFileManager.get_save_path("save.json")
+    with open(path, "w") as f:
+        f.write('{"version": 1}')
+    monkeypatch.setattr(gameModule.shutil, "copy2", refuse)
+    monkeypatch.setattr(
+        gameModule.SaveFileManager, "get_next_available_slot", lambda self: None
+    )
+    game2, ui2 = scripted(["Load Slot 1", "Quit"])
+    game2.play()
+    assert ui2.saw("it will not be saved")
+    with open(path) as f:
+        assert f.read() == '{"version": 1}'
+    assert os.listdir(os.path.dirname(path)) == ["save.json"]
+
+
+def test_a_save_that_fails_halfway_leaves_the_old_one(scripted, monkeypatch):
+    from nightferry import game as gameModule
+
+    def fullDisk(data, saveFile, **options):
+        saveFile.write("{")
+        raise OSError("no space left")
+
+    game, ui = scripted(NEW + ["Quit"])
+    game.play()
+    path = game.saveFileManager.get_save_path("save.json")
+    with open(path) as f:
+        before = f.read()
+    monkeypatch.setattr(gameModule.json, "dump", fullDisk)
+    with pytest.raises(OSError):
+        game.save()
+    with open(path) as f:
+        assert f.read() == before
+    assert os.listdir(os.path.dirname(path)) == ["save.json"]
 
 
 def _rewriteSave(game, **fields):
@@ -175,9 +230,7 @@ def test_an_ended_save_in_a_place_the_boat_does_not_have_resumes_at_the_epilogue
 ):
     game, ui = scripted(NEW + ["Quit"])
     game.play()
-    _rewriteSave(
-        game, location="galley", minute=DOCKING, ending=endings.AT_THE_DOOR
-    )
+    _rewriteSave(game, location="galley", minute=DOCKING, ending=endings.AT_THE_DOOR)
 
     game2, ui2 = scripted(["Load Slot 1", "Quit"])
     game2.play()
