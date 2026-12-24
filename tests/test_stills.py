@@ -135,7 +135,7 @@ def test_each_place_is_drawn_with_its_own_still(monkeypatch):
         return ui
 
     monkeypatch.setattr(gameModule, "createUserInterface", fakeCreate)
-    holder["script"] = ["Create New Save", "Go along the cabin corridor", "Quit"]
+    holder["script"] = ["Start a new game", "Go along the cabin corridor", "Quit"]
     game = NightFerry()
     ui = holder["ui"]
     seen = []
