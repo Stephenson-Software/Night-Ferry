@@ -5,7 +5,7 @@ loudly if one is missing or unavailable. Moving between places is free;
 each conversation in which something is asked, and each action, is one
 turn of twenty minutes. Times in the comments are after the step."""
 
-NEW = ["Create New Save"]
+NEW = ["Start a new game"]
 PANTRY = "Sit in the steward's pantry"  # an hour
 
 
